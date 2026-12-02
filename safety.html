@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安全预警 · 青云自习室管理后台</title>
+<style>
+  :root {
+    --red: #d93025; --orange: #e8710a; --yellow: #b58900; --green: #2e7d32;
+    --ink: #1f2329; --muted: #8a8f99; --line: #eef0f3; --bg: #f5f6f8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 14px; }
+  header { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 20px;
+           display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 17px; margin: 0; }
+  #sim-banner { background: #fff4e5; color: #8a4b00; padding: 8px 20px; font-size: 13px;
+                border-bottom: 1px solid #ffe0b2; }
+  #sim-banner[hidden] { display: none; }
+  main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
+
+  .card { background: #fff; border-radius: 10px; padding: 16px; margin-bottom: 16px;
+          box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .stat { text-align: center; }
+  .stat b { display: block; font-size: 26px; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  .stat.red b { color: var(--red); } .stat.orange b { color: var(--orange); }
+  .stat.yellow b { color: var(--yellow); }
+  .room-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  .room-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .room-card.danger { border-color: #f3b7b3; background: #fff7f6; }
+  .room-name { font-weight: 600; margin-bottom: 8px; }
+  .chip { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; margin-right: 6px;
+          background: #f1f2f4; color: #4a5058; }
+  .chip.red { background: #fdecea; color: var(--red); }
+  .chip.orange { background: #fef1e5; color: var(--orange); }
+  .chip.yellow { background: #fbf5dd; color: var(--yellow); }
+
+  /* ---------- 四栏看板 ---------- */
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-items: start; }
+  .column { border-radius: 10px; padding: 10px; min-height: 220px; background: #f4f5f7;
+            border-top: 4px solid #c9cdd4; }
+  .column.open { background: #fdf3f2; border-top-color: var(--red); }
+  .column.ack { background: #fdf6ef; border-top-color: var(--orange); }
+  .column.resolved { background: #f2f9f3; border-top-color: var(--green); }
+  .column.closed { background: #f6f7f8; border-top-color: #b3b8c0; }
+  .column-head { display: flex; align-items: center; justify-content: space-between;
+                 margin-bottom: 10px; font-weight: 600; }
+  .count { background: #fff; border-radius: 10px; padding: 1px 9px; font-size: 12px; color: #4a5058;
+           border: 1px solid rgba(0,0,0,.06); }
+  .column-sub { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .cards { list-style: none; margin: 0; padding: 0; max-height: 620px; overflow-y: auto; }
+  .ticket { background: #fff; border-radius: 8px; padding: 10px; margin-bottom: 8px;
+            border-left: 4px solid #c9cdd4; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .ticket.lvl-red { border-left-color: var(--red); }
+  .ticket.lvl-orange { border-left-color: var(--orange); }
+  .ticket.lvl-yellow { border-left-color: var(--yellow); }
+  .ticket-top { display: flex; align-items: center; justify-content: space-between;
+                gap: 6px; font-size: 12px; color: var(--muted); }
+  .ticket-msg { margin: 6px 0; line-height: 1.5; font-size: 13px; }
+  .ticket-meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+  .ticket-meta .seat { color: #4a5058; }
+  .ticket-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .ticket-actions button { padding: 4px 10px; font-size: 12px; }
+  .ticket-actions .primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  .ticket-actions .ghost { background: #fff; color: #4a5058; }
+  .note { margin-top: 6px; font-size: 12px; color: var(--green); background: #f2f9f3;
+          border-radius: 6px; padding: 4px 6px; }
+  .note::before { content: "处置："; color: var(--muted); }
+  .empty-col { color: var(--muted); text-align: center; padding: 20px 6px; font-size: 13px; }
+
+  select, input, button, textarea { font: inherit; }
+  select, input[type=number] { padding: 6px 8px; border: 1px solid #d6d9de; border-radius: 6px; background: #fff; }
+  button { padding: 6px 12px; border-radius: 6px; border: 1px solid #d6d9de; background: #fff; cursor: pointer; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  .badge { display: inline-block; min-width: 26px; text-align: center; border-radius: 4px;
+           padding: 1px 6px; font-size: 12px; color: #fff; }
+  .badge.red { background: var(--red); } .badge.orange { background: var(--orange); }
+  .badge.yellow { background: var(--yellow); }
+  .muted { color: var(--muted); }
+
+  dialog { border: none; border-radius: 10px; padding: 20px; width: min(440px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h2 { margin: 0 0 6px; font-size: 16px; }
+  dialog p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  dialog textarea { width: 100%; height: 90px; padding: 8px; border: 1px solid #d6d9de; border-radius: 6px; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .grid2 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; }
+
+  @media (max-width: 1100px) {
+    .board { grid-template-columns: repeat(2, 1fr); }
+    .stats { grid-template-columns: repeat(3, 1fr); }
+    .room-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .board { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a href="/admin.html" style="color:#1f6feb;font-size:13px;">← 返回后台首页</a>
+  <h1>安全预警 · 青云自习室</h1>
+  <div>
+    <button id="btn-export">导出安全日志 CSV</button>
+  </div>
+</header>
+
+<div id="sim-banner" hidden>
+  ⚠ 本模块当前数据来自安全预警仿真模型（data_source=simulation），不是现场实测；后续接入传感器后替换数据源即可。
+</div>
+
+<main>
+  <section class="card">
+    <div class="stats">
+      <div class="stat red"><b id="stat-red">0</b><span>红级告警</span></div>
+      <div class="stat orange"><b id="stat-orange">0</b><span>橙级告警</span></div>
+      <div class="stat yellow"><b id="stat-yellow">0</b><span>黄级提示</span></div>
+      <div class="stat"><b id="stat-open">0</b><span>未处置</span></div>
+      <div class="stat"><b id="stat-ack">—</b><span>平均确认耗时</span></div>
+    </div>
+    <div class="room-grid" id="room-cards"></div>
+  </section>
+
+  <section class="card">
+    <div class="toolbar">
+      <strong>告警看板</strong>
+      <select id="filter-room">
+        <option value="">全部房间</option>
+        <option>A区自习室</option><option>B区自习室</option><option>大厅</option>
+      </select>
+      <select id="filter-level">
+        <option value="">全部等级</option>
+        <option value="red">红</option><option value="orange">橙</option><option value="yellow">黄</option>
+      </select>
+      <span class="muted">按状态分四栏：待确认 → 已确认 → 已处置 → 已归档；卡片头部显示条数，红级卡片左侧红色竖条</span>
+    </div>
+
+    <div class="board">
+      <section class="column open" data-status="open">
+        <header class="column-head">
+          <span>待确认</span>
+          <span class="count" id="count-open">0</span>
+        </header>
+        <ul class="cards" id="col-open"></ul>
+      </section>
+      <section class="column ack" data-status="ack">
+        <header class="column-head">
+          <span>已确认<span class="column-sub">待处置</span></span>
+          <span class="count" id="count-ack">0</span>
+        </header>
+        <ul class="cards" id="col-ack"></ul>
+      </section>
+      <section class="column resolved" data-status="resolved">
+        <header class="column-head">
+          <span>已处置<span class="column-sub">待归档</span></span>
+          <span class="count" id="count-resolved">0</span>
+        </header>
+        <ul class="cards" id="col-resolved"></ul>
+      </section>
+      <section class="column closed" data-status="closed">
+        <header class="column-head">
+          <span>已归档</span>
+          <span class="count" id="count-closed">0</span>
+        </header>
+        <ul class="cards" id="col-closed"></ul>
+      </section>
+    </div>
+  </section>
+
+  <section class="card">
+    <strong>规则配置</strong>
+    <span class="muted">修改后只影响后续告警；阈值改变会影响灵敏度，请谨慎</span>
+    <form id="rule-form" class="grid2" style="margin-top:12px;">
+      <label>指标编码<br><select name="code">
+        <option>CO2_ALARM</option><option>CO2_WARN</option><option>I_OVERLOAD</option>
+        <option>I_HIGH</option><option>TEMP_RISE</option><option>CHARGE_UNATTENDED</option>
+      </select></label>
+      <label>阈值<br><input name="threshold" type="number" step="0.1" value="1500"></label>
+      <label>去抖（分钟）<br><input name="confirm_min" type="number" min="1" value="2"></label>
+      <label><button class="primary" type="submit">保存</button></label>
+    </form>
+  </section>
+</main>
+
+<dialog id="dialog">
+  <h2 id="dialog-title">处置告警</h2>
+  <p id="dialog-desc"></p>
+  <label id="note-label">处置措施（必填）<br>
+    <textarea id="dialog-note" placeholder="例如：已关闭B3插座所在回路，通知电工检查"></textarea>
+  </label>
+  <div class="dialog-actions">
+    <button id="dialog-cancel" type="button">取消</button>
+    <button id="dialog-ok" class="primary" type="button">提交</button>
+  </div>
+</dialog>
+
+<script src="/safety.js"></script>
+</body>
+</html>
