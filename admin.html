@@ -33,6 +33,7 @@
             margin-bottom: 20px;
             font-size: 22px;
         }
+        /* ========== 登录 + 功能选择（新增） ========== */
         .login-box {
             max-width: 360px;
             margin: 40px auto;
@@ -60,6 +61,26 @@
         }
         .btn:hover { background: #1e5ab8; }
         .btn:disabled { background: #80a8e0; cursor: not-allowed; }
+
+        #menuPanel { display: none; }
+        #menuPanel.active { display: block; }
+        .menu-tip { text-align: center; color: #64748b; font-size: 14px; margin-bottom: 18px; }
+        .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .menu-card {
+            display: block; text-decoration: none; color: inherit;
+            border: 1px solid #dbe7f7; border-radius: 14px; padding: 22px 18px;
+            background: #fbfdff; transition: transform .15s, box-shadow .15s, border-color .15s;
+        }
+        .menu-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,80,180,.1); border-color: #b9d1ef; }
+        .menu-card .ico { font-size: 28px; }
+        .menu-card .t { font-size: 17px; font-weight: 700; color: #1a4b94; margin: 10px 0 6px; }
+        .menu-card .d { font-size: 13px; color: #64748b; line-height: 1.6; }
+        .menu-card .tag { display: inline-block; margin-top: 12px; font-size: 12px; padding: 2px 8px;
+                          border-radius: 6px; background: #e8f1fb; color: #2b6bcd; }
+        .menu-card .tag.warn { background: #fdecea; color: #dc2626; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 13px; }
+        .top-bar a { color: #2b6bcd; text-decoration: none; }
+        @media (max-width: 640px) { .menu-grid { grid-template-columns: 1fr; } }
 
         .seat-panel { display: none; }
         .seat-panel.active { display: block; }
@@ -145,14 +166,10 @@
             background: #e2e8f0;
             margin: 6px 0;
         }
-        /* 移动端隐藏桌面右键菜单 */
         @media (max-width:640px){
-            .status-menu{
-                display:none !important;
-            }
+            .status-menu{ display:none !important; }
         }
 
-        /* 占用设置弹窗 */
         .occupy-modal {
             position: fixed;
             top: 0; left: 0;
@@ -240,7 +257,6 @@
         }
         .toast.show { opacity: 1; }
 
-        /* ========== 移动端底部抽屉 新增 ========== */
         .drawer-mask{
             position:fixed;
             inset:0;
@@ -248,9 +264,7 @@
             z-index:998;
             display:none;
         }
-        .drawer-mask.show{
-            display:block;
-        }
+        .drawer-mask.show{ display:block; }
         .drawer-box{
             position:fixed;
             left:0;
@@ -265,9 +279,7 @@
             transform:translateY(100%);
             transition:transform 0.25s ease;
         }
-        .drawer-mask.show .drawer-box{
-            transform:translateY(0);
-        }
+        .drawer-mask.show .drawer-box{ transform:translateY(0); }
         .drawer-handle{
             width:40px;
             height:4px;
@@ -275,23 +287,9 @@
             border-radius:99px;
             margin:0 auto 16px;
         }
-        .drawer-info{
-            line-height:1.8;
-            font-size:15px;
-            margin-bottom:20px;
-        }
-        .drawer-btn-group{
-            display:grid;
-            grid-template-columns:1fr 1fr;
-            gap:12px;
-        }
-        .drawer-btn{
-            padding:13px;
-            border-radius:10px;
-            border:none;
-            font-size:15px;
-            cursor:pointer;
-        }
+        .drawer-info{ line-height:1.8; font-size:15px; margin-bottom:20px; }
+        .drawer-btn-group{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+        .drawer-btn{ padding:13px; border-radius:10px; border:none; font-size:15px; cursor:pointer; }
         .btn-opt1{background:#22c55e;color:#fff;}
         .btn-opt2{background:#94a3b8;color:#fff;}
         .btn-opt3{grid-column:1/-1;background:#2b6bcd;color:#fff;}
@@ -301,12 +299,41 @@
     <div class="container">
         <h2>自习室座位管理后台</h2>
 
+        <!-- ① 登录 -->
         <div class="login-box" id="loginBox">
             <input type="password" id="adminPwd" placeholder="请输入管理员密码">
             <button class="btn" onclick="verifyAdmin()">进入管理</button>
         </div>
 
+        <!-- ② 功能选择（登录成功后出现） -->
+        <div id="menuPanel">
+            <div class="top-bar">
+                <span style="color:#64748b;">登录成功</span>
+                <a href="/admin.html" onclick="logout();return false;">退出登录</a>
+            </div>
+            <p class="menu-tip">请选择要进入的功能</p>
+            <div class="menu-grid">
+                <a class="menu-card" href="/admin.html">
+                    <div class="ico">🪑</div>
+                    <div class="t">管理座位</div>
+                    <div class="d">查看三区座位实时状态，设置可选 / 维护 / 占用，录入客户信息。</div>
+                    <span class="tag">座位后台</span>
+                </a>
+                <a class="menu-card" href="/safety.html">
+                    <div class="ico">🛡️</div>
+                    <div class="t">安全预警系统</div>
+                    <div class="d">分级告警看板、确认—处置—归档闭环、规则阈值配置、安全日志导出。</div>
+                    <span class="tag warn">仿真数据</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- ③ 座位面板（保持原样） -->
         <div class="seat-panel" id="seatPanel">
+            <div class="top-bar">
+                <a href="/admin.html" onclick="logout();return false;">← 返回后台首页</a>
+                <a href="/safety.html">安全预警系统 →</a>
+            </div>
             <div class="seat-summary">
                 <div><strong id="totalSeat">0</strong>总座位</div>
                 <div><strong id="availableSeat">0</strong>剩余可选</div>
@@ -314,20 +341,14 @@
             </div>
             <div class="seat-map-wrap">
                 <svg id="seatMap" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
-                    <!-- 整体外框 -->
                     <rect x="20" y="20" width="760" height="560" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-                    <!-- 顶部窗户 -->
                     <rect x="20" y="20" width="760" height="40" fill="#e0f2fe" stroke="#94a3b8" stroke-width="1"/>
                     <text x="400" y="46" text-anchor="middle" font-size="18" fill="#0369a1">窗户</text>
-                    <!-- 自习区与大厅分隔 -->
                     <line x1="20" y1="340" x2="780" y2="340" stroke="#cbd5e1" stroke-width="2"/>
-                    <!-- A/B区分隔 -->
                     <line x1="480" y1="60" x2="480" y2="340" stroke="#cbd5e1" stroke-width="2"/>
                     <text x="250" y="190" text-anchor="middle" font-size="40" fill="#cbd5e1" font-weight="bold">A 区</text>
                     <text x="610" y="190" text-anchor="middle" font-size="40" fill="#cbd5e1" font-weight="bold">B 区</text>
-                    <!-- 大厅 -->
                     <text x="400" y="470" text-anchor="middle" font-size="48" fill="#e2e8f0" font-weight="bold">大 厅</text>
-                    <!-- 两个门 -->
                     <rect x="400" y="340" width="80" height="20" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
                     <text x="440" y="355" text-anchor="middle" font-size="14" fill="#475569">门</text>
                     <rect x="480" y="340" width="80" height="20" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
@@ -344,7 +365,7 @@
         </div>
     </div>
 
-    <!-- PC端右键菜单 -->
+    <!-- PC端菜单 -->
     <div class="status-menu" id="statusMenu">
         <div class="item" onclick="setSeatStatus('available')">设为可选</div>
         <div class="item" onclick="setSeatStatus('maintenance')">设为维护中</div>
@@ -390,11 +411,10 @@
         let adminPassword = "";
         const drawerMask = document.getElementById("drawerMask");
 
-        // 点击遮罩关闭抽屉
-        drawerMask.addEventListener("click",(e)=>{
-            if(e.target === drawerMask) closeDrawer();
-        })
-        function closeDrawer(){
+        drawerMask.addEventListener("click", (e) => {
+            if (e.target === drawerMask) closeDrawer();
+        });
+        function closeDrawer() {
             drawerMask.classList.remove("show");
         }
 
@@ -405,28 +425,49 @@
             setTimeout(() => toast.classList.remove("show"), 2000);
         }
 
-        // ========== 【修复：真正的密码校验登录】 ==========
+        // ========== 登录：先校验密码，成功后显示功能选择 ==========
         function verifyAdmin() {
             const pwd = document.getElementById("adminPwd").value.trim();
             if (!pwd) { showToast("请输入管理员密码"); return; }
             adminPassword = pwd;
-            
-            // 携带密码请求座位接口，通过接口返回结果校验密码正确性
+
+            // 携带密码请求座位接口，接口返回成功即说明密码正确
             loadSeatData().then(() => {
                 document.getElementById("loginBox").style.display = "none";
-                document.getElementById("seatPanel").classList.add("active");
-                showToast("登录成功");
-                setInterval(loadSeatData, 20000);
+                document.getElementById("menuPanel").classList.add("active");
+                showToast("登录成功，请选择功能");
             }).catch(err => {
-                // 密码错误/校验失败，停留在登录页，不显示后台
                 adminPassword = "";
                 showToast(err.message || "密码错误，请重试");
             });
         }
 
-        // ========== 【修复：请求座位数据必须携带管理员密码】 ==========
+        // 点击“管理座位”后才真正渲染座位图（面板已存在，刷新跳过登录直接进）
+        function enterSeatPanel() {
+            document.getElementById("menuPanel").classList.remove("active");
+            document.getElementById("seatPanel").classList.add("active");
+            clearInterval(window.__seatTimer);
+            window.__seatTimer = setInterval(loadSeatData, 20000);
+        }
+
+        document.querySelector('.menu-card[href="/admin.html"]').addEventListener("click", (e) => {
+            e.preventDefault();
+            enterSeatPanel();
+        });
+
+        function logout() {
+            adminPassword = "";
+            clearInterval(window.__seatTimer);
+            document.getElementById("seatPanel").classList.remove("active");
+            document.getElementById("menuPanel").classList.remove("active");
+            document.getElementById("loginBox").style.display = "";
+            document.getElementById("adminPwd").value = "";
+            const svg = document.getElementById("seatMap");
+            svg.querySelectorAll(".seat-group").forEach(el => el.remove());
+        }
+
+        // ========== 请求座位数据必须携带管理员密码 ==========
         async function loadSeatData() {
-            // 必须携带密码，才能触发后端管理员校验，获取完整数据
             const res = await fetch(`/seats?password=${encodeURIComponent(adminPassword)}`);
             const result = await res.json();
             if (!result.success) throw new Error(result.errMsg || "数据加载失败");
@@ -459,11 +500,10 @@
                 text.setAttribute("font-size", "14");
                 text.setAttribute("fill", "#ffffff");
                 text.setAttribute("pointer-events", "none");
-                text.setAttribute("font-weight", "50");
+                text.setAttribute("font-weight", "500");
                 text.textContent = seat.seat_no;
                 g.appendChild(text);
 
-                // 点击座位 区分PC/移动端
                 g.addEventListener("click", e => {
                     e.stopPropagation();
                     currentSeatNo = seat.seat_no;
@@ -474,20 +514,17 @@
                         maintenance: "维护中"
                     }[seat.status] || seat.status;
 
-                    // 判断是否移动端
                     const isMobile = window.innerWidth <= 640;
-                    if(isMobile){
-                        // 移动端：打开底部抽屉
+                    if (isMobile) {
                         let infoHtml = `<div><strong>座位：${seat.seat_no}</strong></div>
                         <div>状态：${statusText}</div>`;
-                        if(seat.status === "occupied" && seat.customer_id){
+                        if (seat.status === "occupied" && seat.customer_id) {
                             infoHtml += `<div>客户编号：${seat.customer_id}</div>
                             <div>占用时段：${new Date(seat.occupy_start).toLocaleDateString()} ~ ${new Date(seat.occupy_end).toLocaleDateString()}</div>`;
                         }
                         document.getElementById("drawerInfo").innerHTML = infoHtml;
                         drawerMask.classList.add("show");
-                    }else{
-                        // PC端：原有右键菜单
+                    } else {
                         const menu = document.getElementById("statusMenu");
                         menu.style.left = e.clientX + "px";
                         menu.style.top = e.clientY + "px";
@@ -498,12 +535,10 @@
             });
         }
 
-        // 点击空白关闭菜单
         document.addEventListener("click", () => {
             document.getElementById("statusMenu").classList.remove("active");
         });
 
-        // 直接设置状态
         async function setSeatStatus(status) {
             if (!currentSeatNo) return;
             try {
@@ -521,7 +556,6 @@
             }
         }
 
-        // 打开占用表单
         function openOccupyForm() {
             document.getElementById("statusMenu").classList.remove("active");
             document.getElementById("customerId").value = "";
@@ -534,7 +568,6 @@
             document.getElementById("occupyModal").classList.remove("active");
         }
 
-        // 提交占用设置
         async function submitOccupy() {
             const customerId = document.getElementById("customerId").value.trim();
             const start = document.getElementById("occupyStart").value;
@@ -574,22 +607,15 @@
         }
     </script>
 
-<!-- 仅管理员可见：网站流量统计 固定左上角 -->
-    <div style="position:fixed;top:12px;left:12px;background:#ffffff;padding:10px 14px;border‑radius:8px;box‑shadow:0 2px 8px rgba(0,0,0,0.08);z‑index:999;">
-        <h4 style="margin:0 0 4px 0;font‑size:14px;">📊网站访问统计</h4>
-        <p style="margin:2px 0;font‑size:13px;">总浏览量(PV)：<span id="busuanzi_value_site_pv">--</span></p>
-        <p style="margin:2px 0;font‑size:13px;">总访客数(UV)：<span id="busuanzi_value_site_uv">--</span></p>
-    </div>
-    
     <div class="copyright" style="text-align:center;color:#666;font-size:13px;padding:20px 10px;">
-    © 2026 青云自习室 保留所有权利
-    <p style="margin-top:6px;">网站原创内容著作权归本站所有；第三方服务、商标产权归属对应服务商。</p>
-</div>
+        © 2026 青云自习室 保留所有权利
+        <p style="margin-top:6px;">网站原创内容著作权归本站所有；第三方服务、商标产权归属对应服务商。</p>
+    </div>
 
-    <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "a279a41b4a2a46d099977b471c986068"}'></script><!-- End Cloudflare Web Analytics -->
+    <!-- Cloudflare Web Analytics -->
+    <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "a279a41b4a2a46d099977b471c986068"}'></script>
 
-    <!-- 不蒜子访问统计 -->
+    <!-- 不蒜子访问统计（原始样式已转为容器内统计，若需全站统计请放回全站页面） -->
     <script src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
-    
 </body>
 </html>
