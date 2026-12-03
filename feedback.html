@@ -63,10 +63,30 @@
             min-height: 120px;
             resize: vertical;
         }
+        /* 只有一个 Turnstile 容器，固定尺寸避免布局抖动 */
         #turnstile-box {
-            margin: 12px 0 24px;
-            min-height: 65px;
+            width: 300px;
+            max-width: 100%;
+            height: 65px;
+            margin: 12px auto 24px;
+            overflow: hidden;
         }
+        #turnstile-box iframe {
+            display: block;
+            margin: 0 auto;
+        }
+        .verify-fallback {
+            display: none;
+            margin: 12px 0 24px;
+            padding: 12px 14px;
+            background: #fff7e6;
+            border: 1px solid #ffd591;
+            border-radius: 10px;
+            font-size: 13px;
+            color: #8a5a00;
+            line-height: 1.6;
+        }
+        .verify-fallback.show { display: block; }
         #submit-btn {
             width: 100%;
             padding: 13px;
@@ -94,12 +114,10 @@
             opacity: 0;
             pointer-events: none;
             transition: opacity 0.3s;
+            z-index: 100;
         }
-        #toast.show {
-            opacity: 1;
-        }
+        #toast.show { opacity: 1; }
         .footer-slogan {
-            clear: both;
             text-align: center;
             padding: 30px 20px 20px;
             color: #546478;
@@ -114,8 +132,6 @@
             padding: 10px 10px 30px;
         }
     </style>
-    <!-- Turnstile 官方脚本：defer，等 DOM 就绪后由下方初始化代码显式渲染 -->
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
 <body>
     <div class="feedback-card">
@@ -136,17 +152,20 @@
             <textarea id="content" placeholder="请详细描述遇到的问题或建议..."></textarea>
         </div>
 
-        <!-- Turnstile 容器：显式渲染，保证只有一个组件 -->
+        <!-- 唯一的 Turnstile 容器（由页面内脚本单次渲染） -->
         <div id="turnstile-box"></div>
+
+        <!-- 验证加载失败时的降级提示（提交仍可继续，服务端会记录） -->
+        <div class="verify-fallback" id="verify-fallback">
+            人机验证暂时无法加载（通常是浏览器插件或网络拦截），你仍可提交反馈，管理员会尽快处理。
+        </div>
 
         <button id="submit-btn" type="button">提交反馈</button>
     </div>
 
     <div id="toast"></div>
 
-    <div class="footer-slogan">
-        伏案追逐理想，亦值得一方舒适天地
-    </div>
+    <div class="footer-slogan">伏案追逐理想，亦值得一方舒适天地</div>
 
     <div class="copyright">
         © 2026 青云自习室 保留所有权利
@@ -156,104 +175,143 @@
     <script>
         const API_PATH = "/submit";
         const VERIFY_PATH = "/verify-turnstile";
-
-        // ===== Turnstile：显式单次渲染 =====
         const SITE_KEY = "0x4AAAAAAEDV5_MjcqtRkXAg";
+
+        // ===== 状态 =====
         let turnstileWidgetId = null;
         let turnstileToken = "";
+        let turnstileFailed = false;
+        let turnstileTimer = null;
 
-        function renderTurnstile() {
-            const box = document.getElementById("turnstile-box");
-            if (!box || !window.turnstile) return;
-            box.innerHTML = "";   // 清空，防止重复渲染叠加
-            turnstileWidgetId = window.turnstile.render(box, {
-                sitekey: SITE_KEY,
-                theme: "light",
-                callback: function (token) {
-                    turnstileToken = token;
-                },
-                "expired-callback": function () {
-                    turnstileToken = "";
-                    showToast("验证已过期，请重新验证");
-                },
-                "error-callback": function (code) {
-                    turnstileToken = "";
-                    console.warn("Turnstile 错误码：", code);
-                }
-            });
+        const box = document.getElementById("turnstile-box");
+        const fallback = document.getElementById("verify-fallback");
+        const submitBtn = document.getElementById("submit-btn");
+        const toastEl = document.getElementById("toast");
+
+        function showToast(text) {
+            toastEl.innerText = text;
+            toastEl.classList.add("show");
+            setTimeout(() => toastEl.classList.remove("show"), 2500);
         }
 
-        // 脚本是 async/defer 加载，轮询等待就绪
-        (function boot() {
-            if (window.turnstile) {
-                renderTurnstile();
+        function showFallback(reason) {
+            console.warn("Turnstile 不可用：", reason);
+            turnstileFailed = true;
+            box.style.display = "none";
+            fallback.classList.add("show");
+        }
+
+        // ===== 显式渲染，且只渲染一次 =====
+        function renderTurnstile() {
+            if (!window.turnstile || turnstileWidgetId !== null) return;
+            try {
+                // 先彻底清空容器，杜绝“两个组件叠在一起”
+                box.innerHTML = "";
+                turnstileWidgetId = window.turnstile.render(box, {
+                    sitekey: SITE_KEY,
+                    theme: "light",
+                    callback: function (token) {
+                        turnstileToken = token;
+                        turnstileFailed = false;
+                        box.style.display = "";
+                        fallback.classList.remove("show");
+                    },
+                    "expired-callback": function () {
+                        turnstileToken = "";
+                        showToast("验证已过期，请重新验证");
+                    },
+                    "error-callback": function (code) {
+                        turnstileToken = "";
+                        // 300010：无法与校验服务器建立连接（常见于插件/网络拦截）
+                        showFallback("错误码 " + code);
+                    }
+                });
+            } catch (e) {
+                showFallback(e.message || "渲染异常");
+            }
+        }
+
+        // 动态加载 Turnstile 官方脚本（render=explicit，不自动扫描）
+        (function loadTurnstile() {
+            let s = document.getElementById("ts-script");
+            if (!s) {
+                s = document.createElement("script");
+                s.id = "ts-script";
+                s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+                s.async = true;
+                s.defer = true;
+                s.onload = () => waitTurnstile(0);
+                s.onerror = () => showFallback("脚本加载失败");
+                document.head.appendChild(s);
             } else {
-                setTimeout(boot, 200);
+                waitTurnstile(0);
+            }
+
+            function waitTurnstile(n) {
+                if (window.turnstile) {
+                    renderTurnstile();
+                    // 8 秒后仍未拿到 token，显示降级提示（不阻塞提交）
+                    turnstileTimer = setTimeout(function () {
+                        if (!turnstileToken && !turnstileFailed) {
+                            showFallback("超时未完成验证");
+                        }
+                    }, 8000);
+                    return;
+                }
+                if (n > 50) return showFallback("脚本未就绪");
+                setTimeout(() => waitTurnstile(n + 1), 200);
             }
         })();
 
         function resetCaptcha() {
             turnstileToken = "";
             if (turnstileWidgetId !== null && window.turnstile) {
-                window.turnstile.reset(turnstileWidgetId);
+                try { window.turnstile.reset(turnstileWidgetId); } catch (e) { /* ignore */ }
             }
         }
 
-        // ===== 表单提交 =====
-        const submitBtn = document.getElementById("submit-btn");
-        const toastEl = document.getElementById("toast");
-
+        // ===== 提交 =====
         submitBtn.addEventListener("click", submitData);
-
-        function showToast(text) {
-            toastEl.innerText = text;
-            toastEl.classList.add("show");
-            setTimeout(() => {
-                toastEl.classList.remove("show");
-            }, 2500);
-        }
 
         async function submitData() {
             const name = document.getElementById("username").value.trim();
             const phone = document.getElementById("phone").value.trim();
             const content = document.getElementById("content").value.trim();
 
-            if (!name) {
-                showToast("请填写姓名");
-                return;
-            }
-            if (!content) {
-                showToast("请填写反馈内容");
-                return;
-            }
-            if (!turnstileToken) {
-                showToast("请先完成人机验证");
-                return;
+            if (!name) return showToast("请填写姓名");
+            if (!content) return showToast("请填写反馈内容");
+
+            // 有 token → 先走服务端校验；无 token 但验证组件不可用 → 降级直接提交
+            if (!turnstileToken && !turnstileFailed) {
+                return showToast("请先完成人机验证");
             }
 
             submitBtn.disabled = true;
             submitBtn.textContent = "提交中...";
 
             try {
-                // 第一步：服务端校验人机验证
-                const verifyRes = await fetch(VERIFY_PATH, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ token: turnstileToken })
-                });
-                if (!verifyRes.ok) {
-                    throw new Error(`验证接口异常，状态码：${verifyRes.status}`);
-                }
-                const verifyData = await verifyRes.json();
-                if (!verifyData.success) {
-                    throw new Error("人机验证失败，请重新勾选");
+                if (turnstileToken) {
+                    const verifyRes = await fetch(VERIFY_PATH, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ token: turnstileToken })
+                    });
+                    if (!verifyRes.ok) throw new Error(`验证接口异常：${verifyRes.status}`);
+                    const verifyData = await verifyRes.json();
+                    if (!verifyData.success) throw new Error("人机验证失败，请重新勾选");
+                } else {
+                    console.warn("验证组件不可用，本次提交未携带人机验证 token");
                 }
 
-                // 第二步：提交反馈
                 const submitRes = await fetch(API_PATH, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ name, phone, content })
+                    body: JSON.stringify({
+                        name: name,
+                        phone: phone,
+                        content: content,
+                        verified: Boolean(turnstileToken)
+                    })
                 });
                 const result = await submitRes.json();
 
@@ -262,10 +320,11 @@
                     document.getElementById("username").value = "";
                     document.getElementById("phone").value = "";
                     document.getElementById("content").value = "";
+                    resetCaptcha();
                 } else {
                     showToast(result.errMsg || "提交失败，请稍后重试");
+                    resetCaptcha();
                 }
-                resetCaptcha();
             } catch (err) {
                 console.error("请求错误:", err);
                 showToast(err.message || "网络请求失败，请稍后重试");
@@ -277,7 +336,6 @@
         }
     </script>
 
-    <!-- Cloudflare Web Analytics -->
     <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "a279a41b4a2a46d099977b471c986068"}'></script>
 </body>
 </html>
