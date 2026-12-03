@@ -313,7 +313,7 @@
             </div>
             <p class="menu-tip">请选择要进入的功能</p>
             <div class="menu-grid">
-                <a class="menu-card" href="/admin.html">
+                <a class="menu-card" href="/admin.html?view=seats" data-view="seats">
                     <div class="ico">🪑</div>
                     <div class="t">管理座位</div>
                     <div class="d">查看三区座位实时状态，设置可选 / 维护 / 占用，录入客户信息。</div>
@@ -331,7 +331,7 @@
         <!-- ③ 座位面板（保持原样） -->
         <div class="seat-panel" id="seatPanel">
             <div class="top-bar">
-                <a href="/admin.html" onclick="logout();return false;">← 返回后台首页</a>
+                <a href="/admin.html" onclick="showMenu();return false;">← 返回后台首页</a>
                 <a href="/safety.html">安全预警系统 →</a>
             </div>
             <div class="seat-summary">
@@ -434,9 +434,18 @@
             // 携带密码请求座位接口，接口返回成功即说明密码正确
             loadSeatData().then(() => {
                 document.getElementById("loginBox").style.display = "none";
-                document.getElementById("menuPanel").classList.add("active");
-                showToast("登录成功，请选择功能");
-                                // 换取安全预警所需令牌：失败不影响座位管理，只提示一次
+
+                // 若地址栏带 ?view=seats（从安全预警页跳回来的），登录后直接进座位面板
+                const params = new URLSearchParams(location.search);
+                if (params.get("view") === "seats") {
+                    enterSeatPanel();
+                    showToast("已进入座位管理");
+                } else {
+                    document.getElementById("menuPanel").classList.add("active");
+                    showToast("登录成功，请选择功能");
+                }
+
+                // 换取安全预警所需令牌：失败不影响座位管理
                 fetch("/api/auth/login", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -457,17 +466,41 @@
             });
         }
 
-        // 点击“管理座位”后才真正渲染座位图（面板已存在，刷新跳过登录直接进）
+        // 进入座位面板
         function enterSeatPanel() {
+            document.getElementById("loginBox").style.display = "none";
             document.getElementById("menuPanel").classList.remove("active");
             document.getElementById("seatPanel").classList.add("active");
             clearInterval(window.__seatTimer);
             window.__seatTimer = setInterval(loadSeatData, 20000);
+            // 地址栏显示 ?view=seats，便于从安全预警页跳回来、也方便分享/收藏
+            if (location.search !== "?view=seats") {
+                history.replaceState(null, "", "/admin.html?view=seats");
+            }
         }
 
-        document.querySelector('.menu-card[href="/admin.html"]').addEventListener("click", (e) => {
+        // 返回功能选择页（不退出登录，密码仍在内存里）
+        function showMenu() {
+            clearInterval(window.__seatTimer);
+            document.getElementById("seatPanel").classList.remove("active");
+            document.getElementById("loginBox").style.display = "none";
+            document.getElementById("menuPanel").classList.add("active");
+            history.replaceState(null, "", "/admin.html");
+        }
+
+        document.querySelector('.menu-card[data-view="seats"]').addEventListener("click", (e) => {
             e.preventDefault();
             enterSeatPanel();
+        });
+
+        // 从其他页面通过 /admin.html?view=seats 跳回时，重新要一次口令再进座位面板
+        // （口令只在内存里，跨页面跳转会丢，这是有意的安全设计）
+        window.addEventListener("DOMContentLoaded", () => {
+            const params = new URLSearchParams(location.search);
+            if (params.get("view") === "seats") {
+                document.getElementById("adminPwd").placeholder = "输入管理员密码后可进入座位管理";
+                showToast("请输入管理员密码继续");
+            }
         });
 
         function logout() {
