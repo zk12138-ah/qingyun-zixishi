@@ -103,11 +103,12 @@
 </head>
 <body>
 <header>
-  <a href="/admin.html" style="color:#1f6feb;font-size:13px;">← 返回后台首页</a>
   <h1>安全预警 · 青云自习室</h1>
-  <div>
+  <nav style="display:flex;align-items:center;gap:16px;">
+    <a href="/admin.html" style="color:#1f6feb;font-size:13px;text-decoration:none;">← 返回后台首页</a>
+    <a href="/admin.html?view=seats" style="color:#1f6feb;font-size:13px;text-decoration:none;">座位管理 →</a>
     <button id="btn-export">导出安全日志 CSV</button>
-  </div>
+  </nav>
 </header>
 
 <div id="sim-banner" hidden>
@@ -199,6 +200,6 @@
   </div>
 </dialog>
 
-<script src="/safety.js"></script>
+<script src="/admin/safety.js"></script>
 </body>
 </html>
