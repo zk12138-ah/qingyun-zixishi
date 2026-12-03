@@ -436,6 +436,21 @@
                 document.getElementById("loginBox").style.display = "none";
                 document.getElementById("menuPanel").classList.add("active");
                 showToast("登录成功，请选择功能");
+                                // 换取安全预警所需令牌：失败不影响座位管理，只提示一次
+                fetch("/api/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ password: adminPassword })
+                }).then(r => r.json()).then(b => {
+                    if (b.code === 0) {
+                        localStorage.setItem("adminToken", b.data.token);
+                    } else {
+                        localStorage.removeItem("adminToken");
+                        console.warn("令牌获取失败：", b.msg);
+                    }
+                }).catch(() => {
+                    localStorage.removeItem("adminToken");
+                });
             }).catch(err => {
                 adminPassword = "";
                 showToast(err.message || "密码错误，请重试");
