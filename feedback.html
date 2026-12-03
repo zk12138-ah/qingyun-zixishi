@@ -247,20 +247,7 @@
                 waitTurnstile(0);
             }
 
-            function waitTurnstile(n) {
-                if (window.turnstile) {
-                    renderTurnstile();
-                    // 8 秒后仍未拿到 token，显示降级提示（不阻塞提交）
-                    turnstileTimer = setTimeout(function () {
-                        if (!turnstileToken && !turnstileFailed) {
-                            showFallback("超时未完成验证");
-                        }
-                    }, 13000);
-                    return;
-                }
-                if (n > 50) return showFallback("脚本未就绪");
-                setTimeout(() => waitTurnstile(n + 1), 200);
-            }
+            
         })();
 
         function resetCaptcha() {
