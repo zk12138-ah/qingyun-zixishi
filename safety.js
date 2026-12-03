@@ -213,8 +213,39 @@
       const el = $(`#filter-${k}`);
       if (el) el.addEventListener('change', (e) => { state.filters[k] = e.target.value; refresh(); });
     });
-    $('#btn-export').addEventListener('click', () => {
-      window.location.href = `${API}/export`;
+    // 导出：必须带令牌。window.location 跳转无法附加 Authorization 头，
+    // 所以改用 fetch 拿 blob，再生成下载链接。
+    $('#btn-export').addEventListener('click', async () => {
+      const btn = $('#btn-export');
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '导出中...';
+      try {
+        const res = await fetch(`${API}/export`, {
+          headers: { Authorization: `Bearer ${token()}` },
+        });
+        if (!res.ok) throw new Error(`导出失败（${res.status}）`);
+        const ctype = res.headers.get('content-type') || '';
+        if (ctype.includes('application/json')) {
+          // 后端返回了错误 JSON（例如 401/403）
+          const body = await res.json();
+          throw new Error(body.msg || '导出失败');
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `安全告警记录_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+      } catch (err) {
+        alert(err.message || '导出失败，请重新登录后再试');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
     });
     const ruleForm = $('#rule-form');
     if (ruleForm) {
